@@ -36,10 +36,10 @@ async function getBrowser(): Promise<Browser> {
     executablePath: IS_PRODUCTION
       ? await chromium.executablePath()
       : process.platform === "win32"
-      ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
-      : process.platform === "darwin"
-      ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-      : "/usr/bin/google-chrome",
+        ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+        : process.platform === "darwin"
+          ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          : "/usr/bin/google-chrome",
     headless: true,
     ignoreHTTPSErrors: true,
   };
@@ -63,20 +63,22 @@ async function setupPage(browser: Browser): Promise<Page> {
 
   // Set minimal required headers
   await page.setUserAgent(
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
   );
 
   return page;
 }
 
-async function performSearch(page: Page, params: SearchParams): Promise<void> {
+async function performSearch(
+  page: Page,
+  params: SearchParams,
+): Promise<string | null> {
   try {
     await page.goto("https://findunclaimedmoney.com.au", {
       waitUntil: "networkidle0",
       timeout: PAGE_TIMEOUT,
     });
 
-    // Wait for either input to be available
     await Promise.race([
       page.waitForSelector("#company_name"),
       page.waitForSelector("#first_name"),
@@ -97,19 +99,35 @@ async function performSearch(page: Page, params: SearchParams): Promise<void> {
       ]);
     }
 
-    // Wait for results or no results indicator
+    // Wait for either results table or no results message
     await page.waitForFunction(
       () => {
         const table = document.querySelector("#printdiv11 table#example");
-        const noResults = document.querySelector(".no-results, #no-results");
-        return table || noResults;
+        const recordsText = document.body.innerText.match(
+          /Number of record\(s\) found for search:\s*(\d+)/,
+        );
+        return table || recordsText;
       },
-      { timeout: PAGE_TIMEOUT }
+      { timeout: PAGE_TIMEOUT },
     );
+
+    // Check for zero records
+    const hasNoRecords = await page.evaluate(() => {
+      const recordsMatch = document.body.innerText.match(
+        /Number of record\(s\) found for search:\s*(\d+)/,
+      );
+      return recordsMatch && recordsMatch[1] === "0";
+    });
+
+    if (hasNoRecords) {
+      return "NO_RECORDS";
+    }
+
+    return null;
   } catch (error) {
     console.error(
       "Search error:",
-      error instanceof Error ? error.message : "Unknown error"
+      error instanceof Error ? error.message : "Unknown error",
     );
     throw error;
   }
@@ -129,7 +147,7 @@ async function extractResults(html: string): Promise<SearchResult[]> {
           parseFloat(
             $(cells[2])
               .text()
-              .replace(/[^\d.]/g, "")
+              .replace(/[^\d.]/g, ""),
           ) || 0,
         type: $(cells[3]).text().trim(),
       };
@@ -145,8 +163,8 @@ async function extractResults(html: string): Promise<SearchResult[]> {
 
 async function scrapeWithRetry(
   params: SearchParams,
-  retryCount = 0
-): Promise<SearchResult[]> {
+  retryCount = 0,
+): Promise<SearchResult[] | "NO_RECORDS"> {
   let browser: Browser | null = null;
   let page: Page | null = null;
 
@@ -154,14 +172,19 @@ async function scrapeWithRetry(
     browser = await getBrowser();
     page = await setupPage(browser);
 
-    await performSearch(page, params);
+    const searchResult = await performSearch(page, params);
+
+    // Return immediately if no records found
+    if (searchResult === "NO_RECORDS") {
+      return "NO_RECORDS";
+    }
 
     const content = await page.content();
     return await extractResults(content);
   } catch (error) {
     console.error(
       `Attempt ${retryCount + 1} failed:`,
-      error instanceof Error ? error.message : "Unknown error"
+      error instanceof Error ? error.message : "Unknown error",
     );
 
     if (retryCount < MAX_RETRIES) {
@@ -176,7 +199,7 @@ async function scrapeWithRetry(
 }
 
 export async function POST(
-  request: Request
+  request: Request,
 ): Promise<NextResponse<SearchResponse | SearchError>> {
   try {
     const params = (await request.json()) as SearchParams;
@@ -186,30 +209,43 @@ export async function POST(
       if (!params.companyName?.trim()) {
         return NextResponse.json(
           { error: "Company name is required" },
-          { status: 400 }
+          { status: 400 },
         );
       }
     } else if (!params.firstName?.trim() || !params.lastName?.trim()) {
       return NextResponse.json(
         { error: "First name and last name are required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const results = await scrapeWithRetry(params);
 
-    return NextResponse.json({
-      results,
+    // Handle no records case
+    if (results === "NO_RECORDS") {
+      return NextResponse.json<SearchResponse>({
+        results: [], // Empty array instead of string
+        metadata: {
+          totalResults: 0,
+          searchParams: params,
+        },
+        message:
+          "This name doesn't exist in our database. Please try another name search.",
+      });
+    }
+
+    // Then handle the normal results case
+    return NextResponse.json<SearchResponse>({
+      results: results as SearchResult[], // Type assertion since we know it's not "NO_RECORDS" at this point
       metadata: {
-        totalResults: results.length,
+        totalResults: (results as SearchResult[]).length,
         searchParams: params,
       },
     });
   } catch (error) {
-    // Only log minimal error information
     console.error(
       "Search failed:",
-      error instanceof Error ? error.message : "Unknown error"
+      error instanceof Error ? error.message : "Unknown error",
     );
 
     return NextResponse.json(
@@ -217,7 +253,7 @@ export async function POST(
         error: "Failed to perform search",
         details: error instanceof Error ? error.message : "Unknown error",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
