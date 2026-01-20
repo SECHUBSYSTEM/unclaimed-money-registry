@@ -1,31 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { HeroSearch } from "@/components/hero-search";
+import { MapPin, DollarSign, Wallet, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { MoneySidebar } from "@/components/sideComponent";
-import { Loader2 } from "lucide-react";
 import type {
   SearchResult,
   SearchParams,
   SearchResponse,
   SearchError,
-  FormData,
 } from "@/types/search";
 
 export default function Home() {
   const [loading, setLoading] = useState<boolean>(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [formData, setFormData] = useState<FormData>({
-    firstName: "",
-    lastName: "",
-    companyName: "",
-  });
 
-  const handleSearch = async (e: React.FormEvent, isCompany: boolean) => {
-    e.preventDefault();
+  const handleSearch = async (
+    e: React.FormEvent,
+    isCompany: boolean,
+    formData: { firstName: string; lastName: string; companyName: string },
+  ) => {
+    // Prevent default if strictly needed, though HeroSearch handles it too
+    // e.preventDefault();
+
+    setError(null);
     setError(null);
 
     // Construct search parameters based on search type
@@ -47,6 +46,8 @@ export default function Home() {
     }
 
     setLoading(true);
+    setResults([]); // Clear previous results while loading
+
     try {
       const response = await fetch("/api/search", {
         method: "POST",
@@ -55,7 +56,6 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        // Handle potential error response
         const errorData: SearchError = await response.json();
         throw new Error(errorData.error || "Search failed. Please try again.");
       }
@@ -71,133 +71,99 @@ export default function Home() {
   };
 
   return (
-    <main className="container mx-auto px-4 py-6">
-      <div className="grid md:grid-cols-3 gap-6">
-        {/* Left Section */}
-        <div className="md:col-span-2 space-y-6">
-          {/* Header */}
-          <div className="flex justify-between items-center">
-            <Image
-              src="/australia1.png"
-              alt="Australia"
-              width={100}
-              height={100}
-            />
-            <h1 className="text-2xl font-bold text-primaryBlue text-center">
-              THE REGISTRY OF UNCLAIMED MONEY <br /> AUSTRALIA & NEW ZEALAND
-            </h1>
-            <Image
-              src="/new-zealand.png"
-              alt="New Zealand"
-              width={100}
-              height={100}
-            />
+    <main className="min-h-screen pb-12 bg-slate-50 dark:bg-slate-950">
+      <HeroSearch onSearch={handleSearch} loading={loading} />
+
+      {/* Stats Bar (Replaces Sidebar) */}
+      <div className="bg-primaryBlue text-white py-8 shadow-inner">
+        <div className="container mx-auto px-4 text-center">
+          <p className="text-sm uppercase tracking-wide opacity-80 mb-2">
+            Total Unclaimed Money Available
+          </p>
+          <div className="text-4xl md:text-5xl font-bold font-mono tracking-tighter">
+            $490,769,168.36
           </div>
+          <p className="mt-4 text-sm opacity-70 max-w-2xl mx-auto">
+            We collaborate with Australian & New Zealand Government databases to
+            help you find money owed to you.
+          </p>
+        </div>
+      </div>
 
-          {/* Info */}
-          <div className="text-center space-y-2">
-            <p className="text-sm">
-              Our FREE search collaborates all of the information kept on
-              Australian & New Zealand Government databases and makes it easy
-              for you to find any money that is owing to you, your family or
-              your friends.
-            </p>
-            <p className="text-sm">
-              The Registry of Unclaimed Money specialises in searching for and
-              finding unclaimed monies on behalf of people that believe they may
-              possibly have money owing to them.
-            </p>
+      <div className="container mx-auto px-4 py-12">
+        {/* Error State */}
+        {error && (
+          <div className="max-w-2xl mx-auto mt-8 p-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900 rounded-xl text-center animate-in fade-in slide-in-from-bottom-4">
+            <h3 className="text-lg font-semibold text-red-600 dark:text-red-400 mb-2">
+              Search Result
+            </h3>
+            {error === "No results found." ? (
+              <p className="text-slate-600 dark:text-slate-300">
+                This name doesn&apos;t exist in our database. Please try another
+                name search or check your spelling.
+              </p>
+            ) : (
+              <p className="text-red-500">{error}</p>
+            )}
           </div>
-          {/* Forms */}
-          <div className="grid md:grid-cols-2 gap-6">
-            {/* Person Search */}
-            <form
-              onSubmit={(e) => handleSearch(e, false)}
-              className="p-4 border-2 border-primaryBlue rounded-lg space-y-3">
-              <h2 className="text-center text-primaryBlue font-bold">
-                SEARCH BY NAME
-              </h2>
-              <Input
-                placeholder="First Name"
-                value={formData.firstName}
-                onChange={(e) =>
-                  setFormData({ ...formData, firstName: e.target.value })
-                }
-              />
-              <Input
-                placeholder="Last Name"
-                value={formData.lastName}
-                onChange={(e) =>
-                  setFormData({ ...formData, lastName: e.target.value })
-                }
-              />
-              <Button
-                className="bg-primaryYellow hover:bg-primaryBlue"
-                type="submit"
-                disabled={loading}>
-                {loading ? <Loader2 className="animate-spin" /> : "SEARCH"}
-              </Button>
-            </form>
+        )}
 
-            {/* Company Search */}
-            <form
-              onSubmit={(e) => handleSearch(e, true)}
-              className="p-4 border-2 border-primaryBlue rounded-lg space-y-3">
-              <h2 className="text-center text-primaryBlue font-bold">
-                SEARCH BY COMPANY
-              </h2>
-              <Input
-                placeholder="Company Name"
-                value={formData.companyName}
-                onChange={(e) =>
-                  setFormData({ ...formData, companyName: e.target.value })
-                }
-              />
-              <Button
-                className="bg-primaryYellow hover:bg-primaryBlue"
-                type="submit"
-                disabled={loading}>
-                {loading ? <Loader2 className="animate-spin" /> : "SEARCH"}
-              </Button>
-            </form>
-          </div>
-
-          {/* Results */}
-          {error && <div className="text-red-500">{error}</div>}
-
-          {results.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-bold uppercase text-lg text-primaryBlue">
-                Search Results ({results.length})
+        {/* Results Grid */}
+        {results.length > 0 && (
+          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
+            <div className="flex items-center justify-between border-b pb-4">
+              <h3 className="text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <Wallet className="w-6 h-6 text-primaryBlue" />
+                Search Results
+                <span className="text-sm font-normal text-slate-500 ml-2 bg-slate-100 px-3 py-1 rounded-full">
+                  {results.length} found
+                </span>
               </h3>
+            </div>
+
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {results.map((result, idx) => (
-                <div key={idx} className="p-4 border rounded-lg shadow-md">
-                  <h3 className="font-bold text-primaryBlue py-4">
-                    {result.name}
-                  </h3>
-                  <p className="font-semibold">
-                    Amount:{" "}
-                    <span className="text-primaryYellow">
-                      ${result.amount.toFixed(2)}
-                    </span>
-                  </p>
-                  {result.address && (
-                    <p className="text-primaryBlue">
-                      <span className="font-semibold text-black">
-                        Last Known Address:
-                      </span>{" "}
-                      {result.address}
-                    </p>
-                  )}
-                  <p>Type: {result.type}</p>
+                <div
+                  key={idx}
+                  className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-primaryYellow/10 to-transparent rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-150" />
+
+                  <div className="relative z-10 space-y-4">
+                    <div>
+                      <h3 className="font-bold text-lg text-primaryBlue line-clamp-2 min-h-[3.5rem] mb-1">
+                        {result.name}
+                      </h3>
+                      <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                        {result.type}
+                      </div>
+                    </div>
+
+                    <div className="py-3 border-t border-b border-slate-100 dark:border-slate-800">
+                      <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
+                        Amount Available
+                      </p>
+                      <p className="text-2xl font-bold text-primaryYellow flex items-center gap-1">
+                        <DollarSign className="w-5 h-5" />
+                        {result.amount.toFixed(2)}
+                      </p>
+                    </div>
+
+                    {result.address && (
+                      <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                        <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+                        <span className="line-clamp-2">{result.address}</span>
+                      </div>
+                    )}
+
+                    <Button className="w-full bg-slate-900 dark:bg-slate-800 text-white hover:bg-primaryBlue transition-colors group-hover:shadow-lg mt-2">
+                      Claim This Money <ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
-          )}
-        </div>
-
-        {/* Sidebar */}
-        <MoneySidebar />
+          </div>
+        )}
       </div>
     </main>
   );

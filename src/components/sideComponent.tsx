@@ -1,6 +1,6 @@
 export function MoneySidebar() {
   return (
-    <div className="bg-primaryYellow text-white h-fit  max-w-xs ml-0 xl:ml-14 w-full py-8 px-5 rounded-xl space-y-12 border-t-4 border border-white">
+    <div className="bg-primaryYellow text-white h-fit mt-20 max-w-xs ml-0 xl:ml-14 w-full py-12 px-5 rounded-xl space-y-12 border-t-4 border border-white sticky top-24">
       <div className="text-center space-y-3">
         <h3 className="text-base font-medium">
           The total amount of unclaimed money currently in our database is:

@@ -3,8 +3,6 @@ import "./globals.css";
 import { SiteHeader } from "@/components/navbar";
 import { SiteFooter } from "@/components/footer";
 
-
-
 export const metadata: Metadata = {
   title:
     "Find Lost Money - The Registry of Unclaimed Money Australia & New Zealand",
@@ -19,9 +17,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased mx-auto max-w-full 2xl:max-w-7xl">
+      <body className="antialiased mx-auto w-full max-w-5xl">
         <SiteHeader />
-        <div className="px-4 md:px-6">{children}</div>
+        <div className="px-4 md:px-6 pt-24">{children}</div>
         <SiteFooter />
       </body>
     </html>

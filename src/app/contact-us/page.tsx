@@ -8,15 +8,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 
 export default function ContactUs() {
-  const [wordCount, setWordCount] = useState(0);
+  const [message, setMessage] = useState("");
+
+  const wordCount = message
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word !== "").length;
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const text = e.target.value;
-    const words = text
-      .trim()
-      .split(/\s+/)
-      .filter((word) => word !== "").length;
-    setWordCount(words);
+    setMessage(e.target.value);
   };
 
   return (
@@ -35,10 +35,14 @@ export default function ContactUs() {
             <Textarea
               placeholder="Your message"
               className="min-h-[200px]"
+              value={message}
               onChange={handleTextChange}
             />
-            <div className="absolute bottom-2 right-2 text-sm text-gray-500">
-              Words: {wordCount}
+            <div
+              className={`text-right text-sm mt-1 ${
+                wordCount > 1500 ? "text-red-500 font-medium" : "text-gray-500"
+              }`}>
+              Words: {wordCount} / 1500
             </div>
           </div>
           <div>
@@ -66,4 +70,3 @@ export default function ContactUs() {
     </main>
   );
 }
-

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Menu } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePathname } from "next/navigation";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { cn } from "@/lib/utils";
 
 const navigationItems = [
   { href: "/", label: "Home" },
@@ -18,80 +19,104 @@ const navigationItems = [
 export function SiteHeader() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const [dropdownHeight, setDropdownHeight] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    if (dropdownRef.current) {
-      setDropdownHeight(dropdownRef.current.scrollHeight);
-    }
-  }, [isOpen]);
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 10);
+    };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   return (
-    <header className="w-full">
-      <div className="container mx-auto px-4 py-1">
-        <Link href="/" className="flex justify-center">
-          <Image
-            src="/unclaimed-money-australia.png"
-            alt="The Registry of Unclaimed Money"
-            width={400}
-            height={80}
-            className="h-20 w-auto"
-            priority
-          />
-        </Link>
-      </div>
-      <nav className="bg-gradient-to-r from-gray-700 to-gray-900 shadow-lg">
-        <div className="container mx-auto">
-          {/* Mobile Navigation */}
-          <div className="lg:hidden relative hover:bg-none">
-            <Button
-              variant="ghost"
-              className="text-white p-2 m-2 flex items-center w-full justify-between"
-              onClick={() => setIsOpen(!isOpen)}>
-              <span className="flex items-center">
-                <Menu className="h-6 w-6 mr-2" />
-                Menu
-              </span>
-            </Button>
-            <div
-              ref={dropdownRef}
-              className={`absolute top-full left-0 right-0 bg-gradient-to-b from-gray-700 to-gray-900 shadow-lg overflow-hidden transition-[max-height] duration-300 ease-in-out`}
-              style={{ maxHeight: isOpen ? `${dropdownHeight}px` : "0px" }}>
-              {navigationItems.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`block px-4 py-3 text-gray-200 hover:bg-primaryYellow transition-colors ${
-                    pathname === item.href
-                      ? "bg-primaryYellow hover:text-white/80"
-                      : ""
-                  }`}
-                  onClick={() => setIsOpen(false)}>
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          </div>
+    <header
+      className={cn(
+        "fixed top-0 w-full max-w-[1080px] mx-auto z-50 transition-all duration-300 border-b",
+        scrolled
+          ? "bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-slate-200 dark:border-slate-800 shadow-sm"
+          : "bg-white dark:bg-slate-900 border-transparent",
+      )}>
+      <div className="mx-auto max-w-5xl px-4">
+        <div className="flex items-center justify-between h-20">
+          {/* Logo */}
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/unclaimed-money-australia.png"
+              alt="The Registry of Unclaimed Money"
+              width={200}
+              height={50}
+              className="h-12 w-auto object-contain"
+              priority
+            />
+          </Link>
 
           {/* Desktop Navigation */}
-          <ul className="hidden lg:flex">
+          <nav className="hidden lg:flex items-center space-x-1">
             {navigationItems.map((item) => (
-              <li key={item.href} className="flex-1">
-                <Link
-                  href={item.href}
-                  className={`block px-4 py-2 text-center  text-white/80 hover:text-primaryYellow transition-colors ${
-                    pathname === item.href
-                      ? "bg-primaryYellow hover:text-white/80"
-                      : ""
-                  }`}>
-                  {item.label}
-                </Link>
-              </li>
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "px-4 py-2 text-sm font-medium rounded-full transition-colors",
+                  pathname === item.href
+                    ? "bg-primaryBlue/10 text-primaryBlue"
+                    : "text-slate-600 dark:text-slate-300 hover:text-primaryBlue hover:bg-slate-50 dark:hover:bg-slate-800",
+                )}>
+                {item.label}
+              </Link>
             ))}
-          </ul>
+            <div className="ml-4 pl-4 border-l border-slate-200 dark:border-slate-700 h-6" />
+            <Link href="/">
+            <Button
+              variant="default"
+              className="bg-primaryYellow hover:bg-yellow-500 text-white shadow-md shadow-yellow-500/20 rounded-full px-6">
+              Start Search
+            </Button>
+            </Link>
+          </nav>
+
+          {/* Mobile Menu Button */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setIsOpen(!isOpen)}>
+            {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </Button>
         </div>
-      </nav>
+      </div>
+
+      {/* Mobile Navigation */}
+      <div
+        className={cn(
+          "lg:hidden absolute top-full left-0 w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xl transition-all duration-300 ease-in-out overflow-hidden",
+          isOpen ? "max-h-[400px] opacity-100" : "max-h-0 opacity-0",
+        )}>
+        <div className="mx-auto max-w-5xl px-4 py-4 space-y-2">
+          {navigationItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setIsOpen(false)}
+              className={cn(
+                "block px-4 py-3 rounded-xl text-sm font-medium transition-colors",
+                pathname === item.href
+                  ? "bg-primaryBlue/10 text-primaryBlue"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800",
+              )}>
+              {item.label}
+            </Link>
+          ))}
+          <Link href="/">
+          <div className="pt-2">
+            <Button className="w-full bg-primaryYellow hover:bg-yellow-500 text-white rounded-xl">
+              Start Search
+            </Button>
+          </div>
+          </Link>
+        </div>
+      </div>
     </header>
   );
 }
